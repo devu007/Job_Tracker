@@ -45,7 +45,7 @@ public class AuthService {
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .fullName(request.fullName().trim())
                 .role(Role.USER)
-                .build();
+                .build(); //builder design pattern
 
         User saved = userRepository.save(user);
         String token = jwtService.generateToken(saved.getEmail());

@@ -37,7 +37,7 @@ export default function DashboardPage() {
         <div className="container flex h-16 items-center justify-between">
           <span className="text-lg font-semibold">Job Tracker</span>
           <div className="flex items-center gap-4">
-            <span className="text-sm text-muted-foreground">{user.email}</span>
+            <span className="text-sm text-muted-foreground">{user.fullName}</span>
             <Button
               variant="outline"
               size="sm"
