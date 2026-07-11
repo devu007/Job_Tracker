@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/lib/auth-context";
@@ -66,12 +67,15 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Applications</CardTitle>
-              <CardDescription>Coming in Phase 2</CardDescription>
+              <CardDescription>Track and search your applications</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 Track companies, roles, and application status.
               </p>
+              <Button asChild size="sm">
+                <Link href="/applications">Open applications</Link>
+              </Button>
             </CardContent>
           </Card>
 

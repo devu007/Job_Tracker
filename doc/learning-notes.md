@@ -77,6 +77,62 @@ MongoDB shines for schema-less, document-heavy, or massive-write-scale workloads
 
 ---
 
+## Phase 2 — Job Application CRUD + Search
+
+Added a per-user job application feature: full CRUD plus company search, status filtering, pagination and sorting. New package `com.jobtracker.application`, migration `V2__create_applications.sql`, and the `/applications` frontend pages.
+
+### Why build the search with JPA Specifications instead of one big query?
+
+The first attempt used a single JPQL query with the common "optional filter" pattern:
+
+```java
+"AND (:company IS NULL OR LOWER(a.company) LIKE LOWER(CONCAT('%', :company, '%'))) " +
+"AND (:status IS NULL OR a.status = :status)"
+```
+
+Opening the Applications tab (no filters) sends both parameters as `null` and it blew up with a **500**: PostgreSQL `could not determine data type of parameter`. Reason: `:company` is used inside `CONCAT(...)` (whose args are "any" type) *and* in `:company IS NULL` — so Postgres has no anchor to infer the parameter's SQL type, and refuses to prepare the statement.
+
+The fix was to build the query dynamically with the **Specification pattern** (`ApplicationSpecifications` + `JpaSpecificationExecutor`): we only add a predicate for filters that are actually present, so a `null` filter is simply *not part of the SQL*.
+
+- No fragile `:param IS NULL` binds, so no untyped-parameter errors.
+- Composable and type-safe: `Specification.where(ownedBy(id)).and(companyContains(x)).and(hasStatus(s))`.
+- Reads like the business rule it encodes.
+
+> Lesson: "optional filter via `:x IS NULL OR ...`" is a classic trap on Postgres. Prefer dynamic predicates (Specifications / Criteria) when filters are optional.
+
+### Why a custom `PageResponse<T>` instead of returning Spring Data's `Page`?
+
+Serializing a raw `Page` to JSON works but Spring Boot warns it's an unstable contract (its JSON shape can change between versions), and it leaks internals (`pageable`, `sort`, etc.) the client doesn't need. `PageResponse` is a small `record` exposing exactly `content, page, size, totalElements, totalPages, last` — a stable, intentional API shape. Same DTO philosophy as Phase 1: never leak framework/entity internals across the boundary.
+
+### How is per-user ownership enforced (and why return 404, not 403)?
+
+Every read/update/delete goes through `requireOwned(owner, id)`, which uses `findByIdAndUserId(...)` and throws `NotFoundException` when there's no match. The current user comes from the JWT via `@AuthenticationPrincipal AppUserDetails` — the client can never pass someone else's user id.
+
+We return **404 Not Found** (not 403 Forbidden) when a row belongs to another user. A 403 would confirm "this id exists, you just can't see it" — an information leak. 404 reveals nothing about other users' data.
+
+### Why test the controller with standalone MockMvc instead of `@WebMvcTest`?
+
+`@WebMvcTest(ApplicationController.class)` failed to start: the web slice picks up the `JwtAuthenticationFilter` bean (a servlet `Filter`), which needs `JwtService` — not present in the slice — so the context wouldn't load. Our controller also uses `@AuthenticationPrincipal`, which needs Spring Security's argument resolver.
+
+`ApplicationControllerTest` instead uses `MockMvcBuilders.standaloneSetup(...)` and wires only what it needs: the `GlobalExceptionHandler` advice, an `AuthenticationPrincipalArgumentResolver` (with a principal placed in the `SecurityContextHolder`), a `PageableHandlerMethodArgumentResolver`, and a Jackson converter configured for Java time. It's self-contained, fast, and avoids booting security infrastructure just to test controller logic.
+
+### Frontend lesson: undefined theme tokens render transparent
+
+The shadcn `Select` dropdown was see-through because it used `bg-popover`, but `popover` was never defined — neither as a Tailwind color nor as a `--popover` CSS variable. `bg-popover` therefore produced an invalid color (transparent). Fix: define the color in `tailwind.config.ts` and the `--popover` / `--popover-foreground` variables in `globals.css` (light + dark). Takeaway: a Tailwind utility that maps to a missing CSS variable fails silently to transparent — define every design token you reference. (Note: editing `tailwind.config.ts` may require restarting `npm run dev` to take effect.)
+
+### Where each design pattern is used (Phase 2 additions)
+
+| Pattern | Where | What it does |
+| --- | --- | --- |
+| **Specification** | `ApplicationSpecifications` (`ownedBy`, `companyContains`, `hasStatus`) + `JpaSpecificationExecutor` | Encapsulates each filter as a composable predicate; builds the query from only the filters present. |
+| **Builder** | `Application.builder()...build()` in `ApplicationService.create` | Named, readable construction of the entity. |
+| **Factory method** | `ApplicationResponse.from(...)`, `PageResponse.from(page, mapper)` | Static creators map entity/`Page` into DTOs. |
+| **Facade** | `ApplicationService` | Hides ownership checks + mapping behind simple `create/get/list/update/delete`. |
+| **Repository** | `ApplicationRepository` | Persistence abstraction; Spring Data implements `findByIdAndUserId` and the `Specification` query. |
+| **Strategy** (frontend) | `apiFetch` wrappers in `src/lib/applications.ts` | Centralizes how each CRUD call is made (auth header, method, error mapping). |
+
+---
+
 <!--
 TEMPLATE FOR FUTURE PHASES — copy this block when we finish a phase.
 
