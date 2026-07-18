@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Trash2 } from "lucide-react";
 
 import { useAuth } from "@/lib/auth-context";
 import { ApiRequestError } from "@/lib/api";
@@ -133,15 +133,23 @@ export default function EditApplicationPage() {
               <CardTitle>Edit application</CardTitle>
               <CardDescription>Update the details below.</CardDescription>
             </div>
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              <Trash2 className="h-4 w-4" />
-              {deleting ? "Deleting..." : "Delete"}
-            </Button>
+            <div className="flex gap-2">
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/applications/${id}/interviews`}>
+                  <CalendarDays className="h-4 w-4" />
+                  Interviews
+                </Link>
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDelete}
+                disabled={deleting}
+              >
+                <Trash2 className="h-4 w-4" />
+                {deleting ? "Deleting..." : "Delete"}
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <ApplicationForm

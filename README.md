@@ -2,7 +2,7 @@
 
 A full-stack app to track job applications, referrals, interviews, offers, resume versions, and recruiter follow-ups.
 
-Built in phases. **Phase 1 (current): working application with user registration + JWT auth.**
+Built in phases. **Phase 3 (current): interview management — rounds, feedback, scheduling.**
 
 ## Tech stack
 
@@ -66,13 +66,35 @@ npm run dev
 
 Set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` (default `http://localhost:8080`).
 
-## API (Phase 1)
+## API
+
+### Auth (Phase 1)
 
 | Method | Path                 | Auth | Description                     |
 | ------ | -------------------- | ---- | ------------------------------- |
 | POST   | `/api/auth/register` | No   | Register a new user, returns JWT |
 | POST   | `/api/auth/login`    | No   | Log in, returns JWT              |
 | GET    | `/api/users/me`      | JWT  | Current user profile            |
+
+### Applications (Phase 2)
+
+| Method | Path                    | Auth | Description                     |
+| ------ | ----------------------- | ---- | ------------------------------- |
+| POST   | `/api/applications`     | JWT  | Create application               |
+| GET    | `/api/applications`     | JWT  | List applications (paginated, filterable) |
+| GET    | `/api/applications/:id` | JWT  | Get application by id            |
+| PUT    | `/api/applications/:id` | JWT  | Update application               |
+| DELETE | `/api/applications/:id` | JWT  | Delete application               |
+
+### Interviews (Phase 3)
+
+| Method | Path                                               | Auth | Description                     |
+| ------ | -------------------------------------------------- | ---- | ------------------------------- |
+| POST   | `/api/applications/:appId/interviews`              | JWT  | Create interview round           |
+| GET    | `/api/applications/:appId/interviews`              | JWT  | List interviews for application  |
+| GET    | `/api/applications/:appId/interviews/:id`          | JWT  | Get interview by id              |
+| PUT    | `/api/applications/:appId/interviews/:id`          | JWT  | Update interview                 |
+| DELETE | `/api/applications/:appId/interviews/:id`          | JWT  | Delete interview                 |
 
 ## Testing
 
@@ -83,9 +105,9 @@ mvn test
 
 ## Roadmap
 
-1. **Phase 1** - Working app: setup, registration, JWT auth *(current)*
-2. Phase 2 - Job application CRUD + search by company
-3. Phase 3 - Interview management (rounds, feedback, scheduling)
+1. **Phase 1** - Working app: setup, registration, JWT auth
+2. **Phase 2** - Job application CRUD + search by company
+3. **Phase 3** - Interview management (rounds, feedback, scheduling) *(current)*
 4. Phase 4 - Status changes, notifications, email reminders
 5. Phase 5 - Sorting, filtering, duplicate checks, validation
 6. Phase 6 - File management (resumes, logos, cover letters) + performance

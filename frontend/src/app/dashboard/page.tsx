@@ -82,12 +82,15 @@ export default function DashboardPage() {
           <Card>
             <CardHeader>
               <CardTitle className="text-lg">Interviews</CardTitle>
-              <CardDescription>Coming in Phase 3</CardDescription>
+              <CardDescription>Manage interview rounds</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                Schedule rounds and capture feedback.
+                Schedule rounds, track feedback, and record outcomes.
               </p>
+              <Button asChild size="sm">
+                <Link href="/applications">View by application</Link>
+              </Button>
             </CardContent>
           </Card>
 

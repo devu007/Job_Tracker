@@ -66,3 +66,53 @@ export interface PageResponse<T> {
   totalPages: number;
   last: boolean;
 }
+
+export type InterviewType =
+  | "PHONE_SCREEN"
+  | "TECHNICAL"
+  | "BEHAVIORAL"
+  | "SYSTEM_DESIGN"
+  | "HR"
+  | "CULTURE_FIT"
+  | "FINAL"
+  | "OTHER";
+
+export type InterviewStatus =
+  | "SCHEDULED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "NO_SHOW";
+
+export type InterviewMode = "ONSITE" | "REMOTE" | "PHONE";
+
+export interface Interview {
+  id: number;
+  applicationId: number;
+  roundNumber: number;
+  interviewType: InterviewType;
+  status: InterviewStatus;
+  scheduledAt: string | null;
+  durationMinutes: number | null;
+  mode: InterviewMode | null;
+  location: string | null;
+  meetingLink: string | null;
+  interviewer: string | null;
+  feedback: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InterviewRequest {
+  roundNumber: number;
+  interviewType: InterviewType;
+  status: InterviewStatus;
+  scheduledAt?: string | null;
+  durationMinutes?: number | null;
+  mode?: InterviewMode | null;
+  location?: string | null;
+  meetingLink?: string | null;
+  interviewer?: string | null;
+  feedback?: string | null;
+  notes?: string | null;
+}

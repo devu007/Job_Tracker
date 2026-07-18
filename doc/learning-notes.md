@@ -133,6 +133,56 @@ The shadcn `Select` dropdown was see-through because it used `bg-popover`, but `
 
 ---
 
+## Phase 3 — Interview Management
+
+Added per-application interview tracking: full CRUD for interview rounds, nested under applications. New package `com.jobtracker.interview`, migration `V3__create_interviews.sql`, and the `/applications/[id]/interviews` frontend pages.
+
+### Why nest interviews under applications instead of making them a top-level resource?
+
+Interviews belong to a specific job application — they have no meaning outside of one. Making them a nested resource (`/api/applications/{appId}/interviews`) naturally expresses this relationship. Ownership is enforced transitively: every interview operation first calls `requireOwnedApplication(owner, applicationId)` which verifies the application belongs to the current user via the existing `findByIdAndUserId(...)`. The interview itself only needs to belong to the right application (`findByIdAndApplicationId`), not carry a separate user FK.
+
+Benefits:
+- **URL encodes the hierarchy.** The client always knows which application context it's operating in — no risk of accidentally mixing interviews across applications.
+- **Ownership check is simpler.** One `requireOwnedApplication` call gates every operation. No separate user FK or spec needed on the interview table.
+- **Consistent with RESTful design.** Sub-resources model the "has-many" relationship naturally.
+
+Trade-off: the URL is longer, and if we ever want "all my interviews across all applications" (e.g. a calendar view), we'd need a separate endpoint or query. For now, the list per application is the natural view.
+
+### Why return a list instead of a paginated Page for interviews?
+
+Applications can have many entries across all companies, so pagination is essential — Phase 2 returns `PageResponse<ApplicationResponse>`. But a single application will rarely have more than ~10 interview rounds. Returning a plain `List<InterviewResponse>` keeps the API simpler and the frontend lighter (no pagination state to manage). If an application somehow accumulates dozens of rounds, we can add pagination later without breaking the existing contract (just wrap in `PageResponse`).
+
+### Why three separate enums (InterviewType, InterviewStatus, InterviewMode) instead of strings?
+
+Each enum represents a closed set of valid values:
+- **`InterviewType`**: PHONE_SCREEN, TECHNICAL, BEHAVIORAL, SYSTEM_DESIGN, HR, CULTURE_FIT, FINAL, OTHER — covers standard interview categories.
+- **`InterviewStatus`**: SCHEDULED, COMPLETED, CANCELLED, NO_SHOW — lifecycle states of a single round.
+- **`InterviewMode`**: ONSITE, REMOTE, PHONE — how the interview is conducted.
+
+Using enums gives compile-time safety on the backend, automatic 400 errors for invalid values (Jackson rejects unknown enum constants), and maps cleanly to TypeScript union types on the frontend. The `mode` field is nullable because some interviews may not have a mode specified yet.
+
+### How does the form handle the nullable `mode` field?
+
+shadcn's `<Select>` doesn't support `null` or empty values natively — selecting nothing isn't possible once a value is set. We use a `NONE_VALUE` sentinel (`"__NONE__"`) as a "Not specified" option. On form submission, the sentinel is mapped back to `null` before sending to the API. The same pattern applies when loading defaults for edit: a `null` mode from the API becomes `"__NONE__"` in form state, and is mapped back to `null` on submit.
+
+### How does `scheduledAt` handle time zones?
+
+The backend stores `scheduledAt` as an `Instant` (UTC) in a `TIMESTAMPTZ` column. The frontend form uses `<input type="datetime-local">`, which gives a local-time string (no timezone info). On submit, the form converts it with `new Date(localString).toISOString()`, which produces a UTC ISO string based on the browser's timezone. On edit, `toLocalDatetime(isoString)` converts the UTC `Instant` back to a local `YYYY-MM-DDTHH:mm` string for the input. This means the user always sees times in their local timezone, and the backend stores UTC.
+
+### Where each design pattern is used (Phase 3 additions)
+
+| Pattern | Where | What it does |
+| --- | --- | --- |
+| **Nested resource** | `InterviewController` at `/api/applications/{appId}/interviews` | Models the parent-child relationship; URL encodes ownership context. |
+| **Transitive ownership** | `InterviewService.requireOwnedApplication(...)` | Reuses the application ownership check to gate all interview operations. |
+| **Builder** | `Interview.builder()...build()` in `InterviewService.create` | Named, readable construction of the entity. |
+| **Factory method** | `InterviewResponse.from(interview)` | Static creator maps entity into DTO, including `application.getId()`. |
+| **Repository** | `InterviewRepository` | Persistence abstraction; `findByIdAndApplicationId`, `findByApplicationIdOrderByRoundNumberAsc`. |
+| **Facade** | `InterviewService` | Hides ownership + mapping behind simple `create/get/list/update/delete`. |
+| **Sentinel value** (frontend) | `NONE_VALUE` in `interview-form.tsx` | Works around Select component's inability to represent `null`; mapped back to `null` on submit. |
+
+---
+
 <!--
 TEMPLATE FOR FUTURE PHASES — copy this block when we finish a phase.
 
